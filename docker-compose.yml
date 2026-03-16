@@ -1,0 +1,10 @@
+version: '3.9'
+services:
+  pkgb-api:
+    build:
+      context: .
+      dockerfile: pkg/Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./pkg/.pkg_cache:/app/pkg/.pkg_cache
