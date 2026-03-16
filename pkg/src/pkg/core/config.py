@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,8 @@ def load_config(project_root: Path, config_path: Path | None = None) -> PkgConfi
 
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
     base = PkgConfig(project_root=str(project_root))
-    merged: dict[str, Any] = base.__dict__.copy()
+    # merged: dict[str, Any] = base.__dict__.copy()
+    merged: dict[str, Any] = asdict(base)
     merged.update(raw)
     return PkgConfig(**merged)
 
@@ -68,6 +69,7 @@ def write_default_config(project_root: Path) -> Path:
     if path.exists():
         return path
 
-    data = PkgConfig(project_root=str(project_root)).__dict__
+    # data = PkgConfig(project_root=str(project_root)).__dict__
+    data = asdict(PkgConfig(project_root=str(project_root)))
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     return path

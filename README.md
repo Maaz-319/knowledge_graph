@@ -9,3 +9,5 @@ This repository contains a complete local-first PKGB implementation.
 - Linux setup and run guide: `docs/linux-installation.md`
 
 See `pkg/README.md` for full setup and usage instructions.
+
+> Note: This project is in early development and may have breaking changes. Contributions and feedback are welcome!

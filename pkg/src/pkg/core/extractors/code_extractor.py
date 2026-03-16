@@ -6,12 +6,13 @@ import ast
 import hashlib
 import re
 from pathlib import Path
+import clang.cindex
 
 from pkg.core.extractors.base import BaseExtractor
 from pkg.core.models import EdgeDraft, ExtractResult, NodeDraft
 
 
-SUPPORTED = {".py", ".js", ".ts", ".tsx", ".jsx"}
+SUPPORTED = {".py", ".js", ".ts", ".tsx", ".jsx", '.h', 'hpp', '.c', 'cpp'}
 IMPORT_RE = re.compile(r"^\s*import\s+([\w\.\{\},\s\*]+)\s+from\s+[\"\']([^\"\']+)[\"\']", re.MULTILINE)
 CALL_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 
@@ -230,6 +231,92 @@ class CodeExtractor(BaseExtractor):
             source_type="code",
             language=file_path.suffix.lstrip("."),
         )
+    
+    def _extract_cpp(self, file_path: Path, text: str) -> ExtractResult:
+        """Parse C/C++ code using libclang."""
+        nodes: list[NodeDraft] = []
+        edges: list[EdgeDraft] = []
+
+        # Parse the C/C++ source file using libclang
+        translation_unit = clang.cindex.Index.create().parse(str(file_path))
+
+        module_node_id = f"node:module:{file_path.as_posix()}"
+        nodes.append(
+            NodeDraft(
+                node_id=module_node_id,
+                node_type="module",
+                label=file_path.stem,
+                properties={"file_path": file_path.as_posix(), "language": "cpp"},
+            )
+        )
+
+        # Walk through the AST to extract functions, classes, and variables
+        self._extract_nodes_and_edges(translation_unit.cursor, nodes, edges, file_path)
+
+        return ExtractResult(
+            text=text,
+            chunks_meta=[{"language": "cpp"}],
+            candidate_nodes=self._dedupe_nodes(nodes),
+            candidate_edges=self._dedupe_edges(edges),
+            source_type="code",
+            language="cpp",
+        )
+    def _extract_nodes_and_edges(self, cursor, nodes: list[NodeDraft], edges: list[EdgeDraft], file_path: Path):
+        """Recursively walk through the AST and extract functions, classes, and variables."""
+        if cursor.kind == clang.cindex.CursorKind.FUNCTION_DECL:
+            fn_node = NodeDraft(
+                node_id=f"node:function:{file_path.stem}:{cursor.spelling}",
+                node_type="function",
+                label=cursor.spelling,
+                properties={"file_path": file_path.as_posix(), "signature": cursor.spelling, "language": "cpp"},
+            )
+            nodes.append(fn_node)
+            edges.append(
+                EdgeDraft(
+                    edge_id=f"edge:defined_in:{fn_node.node_id}",
+                    edge_type="defined_in",
+                    source=fn_node.node_id,
+                    target=f"node:module:{file_path.stem}",
+                )
+            )
+
+        elif cursor.kind == clang.cindex.CursorKind.CLASS_DECL:
+            class_node = NodeDraft(
+                node_id=f"node:class:{file_path.stem}:{cursor.spelling}",
+                node_type="class",
+                label=cursor.spelling,
+                properties={"file_path": file_path.as_posix(), "language": "cpp"},
+            )
+            nodes.append(class_node)
+            edges.append(
+                EdgeDraft(
+                    edge_id=f"edge:defined_in:{class_node.node_id}",
+                    edge_type="defined_in",
+                    source=class_node.node_id,
+                    target=f"node:module:{file_path.stem}",
+                )
+            )
+
+        elif cursor.kind == clang.cindex.CursorKind.VAR_DECL:
+            var_node = NodeDraft(
+                node_id=f"node:variable:{file_path.stem}:{cursor.spelling}",
+                node_type="variable",
+                label=cursor.spelling,
+                properties={"file_path": file_path.as_posix(), "language": "cpp"},
+            )
+            nodes.append(var_node)
+            edges.append(
+                EdgeDraft(
+                    edge_id=f"edge:declares:{var_node.node_id}",
+                    edge_type="declares",
+                    source=var_node.node_id,
+                    target=f"node:module:{file_path.stem}",
+                )
+            )
+
+        # Recursively process child cursors
+        for child in cursor.get_children():
+            self._extract_nodes_and_edges(child, nodes, edges, file_path)
 
     @staticmethod
     def _dedupe_nodes(nodes: list[NodeDraft]) -> list[NodeDraft]:

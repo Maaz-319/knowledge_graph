@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+import json
+from dataclasses import asdict
 
 from pkg.core.chunker import chunk_text
 from pkg.core.config import PkgConfig
@@ -99,11 +101,23 @@ def index_files(
             LOGGER.info("Dry-run: prepared %d chunks for %s", len(chunks), path)
         else:
             indexed_files += 1
-            all_chunks.extend(chunks)
             all_nodes.extend(result.candidate_nodes)
             all_edges.extend(result.candidate_edges)
             context.manifest.register_file(path, indexed_at=int(time.time()))
-            context.manifest.register_chunks(path, chunks)
+
+            # Deduplicate only chunks for THIS file
+            unique_chunks = {chunk.chunk_id: chunk for chunk in chunks}
+            context.manifest.register_chunks(path, list(unique_chunks.values()))
+
+            # Now extend the global list for embedding later
+            all_chunks.extend(chunks)
+        # else:
+        #     indexed_files += 1
+        #     all_chunks.extend(chunks)
+        #     all_nodes.extend(result.candidate_nodes)
+        #     all_edges.extend(result.candidate_edges)
+        #     context.manifest.register_file(path, indexed_at=int(time.time()))            
+        #     context.manifest.register_chunks(path, chunks)
 
     if dry_run:
         return {
@@ -122,6 +136,18 @@ def index_files(
     context.graph_builder.build_graph(all_nodes, all_edges)
     context.graph_builder.add_defined_in_edges()
 
+    cache_dir = context.project_root / context.config.cache_dir
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    nodes_path = cache_dir / "nodes.json"
+    edges_path = cache_dir / "edges.json"
+
+    with open(nodes_path, "w", encoding="utf-8") as f:
+        json.dump([asdict(node) for node in all_nodes], f, indent=2)
+
+    with open(edges_path, "w", encoding="utf-8") as f:
+        json.dump([asdict(edge) for edge in all_edges], f, indent=2)
+
     return {
         "indexed_files": indexed_files,
         "skipped_files": skipped_files,
@@ -131,9 +157,37 @@ def index_files(
     }
 
 
+# def build_graph(context: PipelineContext) -> dict[str, int]:
+#     """Return graph statistics after graph construction stage."""
+#     return context.graph_builder.graph_stats()
 def build_graph(context: PipelineContext) -> dict[str, int]:
-    """Return graph statistics after graph construction stage."""
-    return context.graph_builder.graph_stats()
+    """Load cached nodes/edges and rebuild graph."""
+
+    cache_dir = context.project_root / context.config.cache_dir
+
+    nodes_path = cache_dir / "nodes.json"
+    edges_path = cache_dir / "edges.json"
+
+    if not nodes_path.exists():
+        return {"nodes_count": 0, "edges_count": 0}
+
+    with open(nodes_path, encoding="utf-8") as f:
+        nodes_raw = json.load(f)
+
+    with open(edges_path, encoding="utf-8") as f:
+        edges_raw = json.load(f)
+
+    from pkg.core.models import NodeDraft, EdgeDraft
+
+    nodes = [NodeDraft(**node) for node in nodes_raw]
+    edges = [EdgeDraft(**edge) for edge in edges_raw]
+
+    context.graph_builder.build_graph(nodes, edges)
+
+    return {
+        "nodes_count": len(nodes),
+        "edges_count": len(edges),
+    }
 
 
 def query(context: PipelineContext, question: str, top_k: int, use_graph: bool) -> dict:

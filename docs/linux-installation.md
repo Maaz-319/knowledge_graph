@@ -106,6 +106,11 @@ From pkg directory:
 uvicorn pkg.api.server:app --reload --port 8080
 ```
 
+from pkg
+```bash
+PYTHONPATH=src uvicorn pkg.api.server:app --reload --port 8080
+```
+
 API health:
 
 ```bash
