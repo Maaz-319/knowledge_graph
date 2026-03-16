@@ -1,0 +1,13 @@
+Use the context and graph facts below to answer the user's question. Cite any statements with evidence using [file_path:start-end].
+
+Context chunks:
+{chunk_1}
+...
+
+Graph facts:
+- {nodeA} {relation} {nodeB} (evidence: {chunk_id})
+
+Question:
+{user_question}
+
+Answer (concise):

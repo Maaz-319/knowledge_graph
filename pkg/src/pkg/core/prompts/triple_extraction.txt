@@ -1,0 +1,8 @@
+Extract entities and relations from the following snippet. Output as JSON array of triples:
+[
+  {"subject":"<text>", "subject_type":"function|class|file|topic", "predicate":"calls|defines|mentions|depends_on", "object":"<text>", "evidence":"<line_range>", "confidence":0.0}
+]
+Snippet:
+---
+{chunk_text}
+---
