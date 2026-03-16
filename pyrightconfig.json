@@ -2,7 +2,9 @@
   "executionEnvironments": [
     {
       "root": ".",
-      "extraPaths": ["pkg/src"]
+      "extraPaths": [
+        "pkg/src"
+      ]
     }
   ]
 }
