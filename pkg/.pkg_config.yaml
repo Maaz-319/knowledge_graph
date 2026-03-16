@@ -1,0 +1,27 @@
+project_root: .
+includes:
+  - "**/*"
+  - "**/LICENSE"
+  - "**/.bash_history"
+  - "**/.zsh_history"
+  - "**/.pwsh_history"
+excludes:
+  - ".git/"
+  - "node_modules/"
+  - "venv/"
+  - ".venv/"
+  - "__pycache__/"
+max_file_size_mb: 5
+chunk_target_tokens: 300
+chunk_overlap_tokens: 60
+embedding_model: "all-MiniLM-L6-v2"
+vector_store: "faiss"
+graph_engine: "networkx"
+faiss_index_path: ".pkg_cache/faiss.index"
+manifest_path: ".pkg_cache/manifest.sqlite"
+cache_dir: ".pkg_cache"
+ignore_file: ".pkgignore"
+parallel_workers: 4
+include_hidden: false
+follow_symlinks: false
+log_level: "INFO"
